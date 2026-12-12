@@ -1,6 +1,9 @@
+<img src="icon.png" width="128" alt="go2rtc Media Player icon">
+
 # go2rtc Media Player
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://github.com/hacs/integration)
+[![CI](https://github.com/Wereling1992/ha-go2rtc-media-player/actions/workflows/ci.yml/badge.svg)](https://github.com/Wereling1992/ha-go2rtc-media-player/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/release/Wereling1992/ha-go2rtc-media-player.svg)](https://github.com/Wereling1992/ha-go2rtc-media-player/releases)
 [![License](https://img.shields.io/github/license/Wereling1992/ha-go2rtc-media-player.svg)](LICENSE)
 
@@ -11,6 +14,9 @@ Play TTS, Chime TTS, music, or any audio file through the camera speaker. Config
 ## Features
 
 - Add and manage players from the UI (Config Flow + Options Flow)
+- Options changes are validated before saving: reachable go2rtc, and no other player on the same stream
+- Playback state follows the go2rtc producer, not just the API call
+- Entity becomes **Unavailable** when go2rtc cannot be reached, and recovers automatically
 - Works with `media_player.play_media`, TTS, Chime TTS, Music Assistant, etc.
 - Uses the official go2rtc [Stream to camera](https://go2rtc.org/internal/streams/#stream-to-camera) API
 - Change name, stream, or codec later without restarting Home Assistant
@@ -133,14 +139,32 @@ Chime TTS also has its own volume / gain options if you need louder or quieter a
 
 ### Why does the player stay on "Playing"?
 
-go2rtc does not report when a file has finished playing.  
-This integration therefore:
+go2rtc does not send an event when a file finishes playing, so the
+integration watches the stream's producer list instead:
 
-- Sets state to **Playing** when the API call succeeds
-- Automatically returns to **Idle** after about 60 seconds
-- Returns to **Idle** immediately if you call `media_player.media_stop`
+- State becomes **Playing** when go2rtc accepts the audio source
+- While playing, the integration polls `/api/streams` every few seconds
+- State returns to **Idle** as soon as the player's own producer disappears
+  from the stream after having been seen
+- If the producer is never seen, state returns to **Idle** after about
+  60 seconds as a fallback
+- State returns to **Idle** immediately when you call
+  `media_player.media_stop`, and never goes back to **Playing** afterwards
+- If go2rtc cannot be reached for three consecutive polls, the entity
+  becomes **Unavailable** until it responds again
 
-Short TTS clips often finish well before the 60-second timeout; the state is only a rough indicator.
+Long files, or a go2rtc version that only lists the producer briefly, can
+therefore show **Playing** a little longer than the audio actually lasts.
+Short TTS clips often finish before the next poll; the state is only a
+close indicator, not a frame-accurate one.
+
+### What happens when playback fails?
+
+If go2rtc rejects the play request (HTTP 400 or higher) or cannot be
+reached at all, `media_player.play_media` now raises an error so the
+service call fails visibly. The entity returns to **Idle** first, and the
+error is logged. Earlier versions only wrote a log line and still reported
+success to the caller.
 
 ### Tapo camera has no sound
 
