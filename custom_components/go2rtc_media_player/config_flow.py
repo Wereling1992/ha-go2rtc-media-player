@@ -6,7 +6,6 @@ import logging
 from typing import Any
 
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant, callback
@@ -90,25 +89,76 @@ class Go2rtcMediaPlayerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         config_entry: config_entries.ConfigEntry,
     ) -> config_entries.OptionsFlow:
         """Create the options flow."""
-        return Go2rtcMediaPlayerOptionsFlow()
+        return Go2rtcMediaPlayerOptionsFlow(config_entry)
 
 
 class Go2rtcMediaPlayerOptionsFlow(config_entries.OptionsFlow):
-    """Handle options."""
+    """Handle options for a go2rtc media player."""
+
+    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
+        """Keep the entry from the options flow factory.
+
+        ``OptionsFlow.config_entry`` only exists from Home Assistant 2024.4
+        onwards, while this integration supports 2024.1.
+        """
+        super().__init__()
+        self._entry = config_entry
+
+    @property
+    def _options_entry(self) -> config_entries.ConfigEntry:
+        """Return the config entry on every supported Home Assistant release."""
+        if self._entry is not None:
+            return self._entry
+        return self.config_entry  # type: ignore[attr-defined, no-any-return]
+
+    def _merged_config(self) -> dict[str, Any]:
+        """Return data overlaid with options (options win)."""
+        entry = self._options_entry
+        return {**entry.data, **entry.options}
+
+    def _unique_id_in_use(self, unique_id: str) -> bool:
+        """Return True when another entry already claims this stream."""
+        for entry in self.hass.config_entries.async_entries(DOMAIN):
+            if entry.entry_id == self._options_entry.entry_id:
+                continue
+            if entry.unique_id == unique_id:
+                return True
+        return False
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Manage the options."""
-        if user_input is not None:
-            self.hass.config_entries.async_update_entry(
-                self.config_entry,
-                data={**self.config_entry.data, **user_input},
-                title=user_input.get(CONF_NAME, self.config_entry.title),
-            )
-            return self.async_create_entry(title="", data={})
+        errors: dict[str, str] = {}
 
-        data = self.config_entry.data
+        if user_input is not None:
+            name = str(user_input[CONF_NAME]).strip()
+            stream = str(user_input[CONF_STREAM]).strip()
+            audio = user_input[CONF_AUDIO]
+            url = str(user_input.get(CONF_URL, DEFAULT_URL)).rstrip("/")
+            unique_id = f"{url}_{stream}"
+
+            if not await validate_go2rtc(self.hass, url):
+                errors["base"] = "cannot_connect"
+            elif self._unique_id_in_use(unique_id):
+                errors["base"] = "already_configured"
+            else:
+                self.hass.config_entries.async_update_entry(
+                    self._options_entry,
+                    title=name,
+                    unique_id=unique_id,
+                )
+                return self.async_create_entry(
+                    title="",
+                    data={
+                        CONF_NAME: name,
+                        CONF_STREAM: stream,
+                        CONF_AUDIO: audio,
+                        CONF_URL: url,
+                    },
+                )
+
+        data = self._merged_config()
 
         return self.async_show_form(
             step_id="init",
@@ -124,4 +174,5 @@ class Go2rtcMediaPlayerOptionsFlow(config_entries.OptionsFlow):
                     ): str,
                 }
             ),
+            errors=errors,
         )

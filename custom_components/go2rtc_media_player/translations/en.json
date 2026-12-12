@@ -36,6 +36,10 @@
           "url": "go2rtc base URL"
         }
       }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to go2rtc. Check the URL and that go2rtc is running.",
+      "already_configured": "Another media player already uses this stream on the same go2rtc URL."
     }
   }
 }

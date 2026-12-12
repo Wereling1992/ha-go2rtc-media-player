@@ -61,7 +61,8 @@ class Go2rtcMediaPlayer(MediaPlayerEntity):
         """Initialize the media player."""
         self.hass = hass
         self._entry = entry
-        data = entry.data
+        # Options hold changes made after setup; fall back to data for old entries.
+        data = {**entry.data, **entry.options}
 
         self._stream: str = data[CONF_STREAM]
         self._audio: str = data[CONF_AUDIO]
