@@ -1,0 +1,4 @@
+# Test-only dependencies; the CI matrix installs Home Assistant separately.
+pytest>=8.0
+pytest-asyncio>=0.23
+voluptuous>=0.13
