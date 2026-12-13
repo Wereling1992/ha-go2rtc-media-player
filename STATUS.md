@@ -1,5 +1,47 @@
 # STATUS — go2rtc Media Player
 
+## v1.1.1（2026-12-13）— PLAN §5 Step 6–7：新 logo
+
+用戶批准 PLAN §5 後實作。零程式碼改動：`strings.json`、`translations/`、
+`unique_id`、config flow、media_player 全部未郁；`README.md` 未改
+（`<img src="icon.png">` 同名替換）；`hacs.json` 未改。
+
+### Step 6 — 換 7 張 PNG（逐位元組複製）
+
+| repo 路徑 | 來源 | 尺寸 | SHA-256 |
+|---|---|---|---|
+| `custom_components/go2rtc_media_player/brand/icon.png` | `icon-256.png` | 256×256 | `4c080097…b6e7` |
+| `custom_components/go2rtc_media_player/brand/icon@2x.png` | `icon-512.png` | 512×512 | `80cebc87…a755df` |
+| `custom_components/go2rtc_media_player/brand/logo.png` | `icon-256.png` | 256×256 | `4c080097…b6e7` |
+| `custom_components/go2rtc_media_player/brand/logo@2x.png` | `icon-512.png` | 512×512 | `80cebc87…a755df` |
+| `custom_components/go2rtc_media_player/icon.png` | `icon-256.png` | 256×256 | `4c080097…b6e7` |
+| 根目錄 `icon.png` | `icon-256.png` | 256×256 | `4c080097…b6e7` |
+| 根目錄 `logo.png` | `icon-512.png` | 512×512 | `80cebc87…a755df` |
+
+完整 SHA-256：
+
+```
+4c0800976f70e7217332d66881d5e901542225398e81b1df2fcf39ce31c7b6e7  icon-256 組（4 個 256×256）
+80cebc87d279d8327abbf193d467d0c2820f9d639bf975512a33150ec1a755df  icon-512 組（3 個 512×512）
+```
+
+- 來源：`/Users/ericpoondsi/OpenBot/Shared/go2rtc-brand-v111/`
+- `cp` 逐位元組複製，冇 resize；`shasum -a 256` 來源同目的地全部一致
+- `sips` 逐個核對尺寸，7 張全合 PLAN §5 表格
+
+### Step 7 — 版本＋終掃
+
+- `manifest.json`：`1.1.0` → `1.1.1`
+- `hacs.json` 維持 `2024.1.0`，未改
+- pytest：三個本機環境各 25 passed（HA 2024.1/py3.11、2024.3/py3.12、2026.12/py3.15）
+- `ruff check .`：All checks passed
+
+### Commit
+
+- `d98367d`：8 files changed（7 PNG ＋ manifest），零 `.py`／strings 改動
+- 本地 commit，未 push；push／tag `v1.1.1`／release 等 Reviewer PASS 後由 Planner 問用戶
+- hassfest 0 個 BRAND_IMAGES WARNING 需由 Reviewer 代跑（本機 Docker daemon 未啟動）
+
 ## v1.1.0（2026-12-12）— PLAN Step 1–5
 
 基線：`v1.0.1`（commit `a06872c`）。目標：options flow 兼容 HA 2024.1、
